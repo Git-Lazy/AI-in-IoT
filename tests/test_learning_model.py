@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import random
+from datetime import datetime
 
-from app.learning import LEAVE
+from app.learning import LEAVE, demo
 from app.learning.model import MIN_SAMPLES, _clock, learner, train_one
 from tests.test_platform import _setup_house, client  # noqa: F401  (fixture)
 
@@ -41,6 +42,12 @@ def test_demo_history_trains_explainable_models(client):
     r = client.post("/api/learning/demo-history", json={"weeks": 6}, headers=h)
     assert r.status_code == 201 and r.json()["added"] >= MIN_SAMPLES
     assert r.json()["models"] == 4                     # 2 lights, AC, TV -- never the lock or garage
+
+    # Generated history depends on its dates; redo it with pinned ones so the
+    # exact rules below don't change from day to day.
+    demo.clear()
+    demo.seed(ids["sam"], weeks=6, now=datetime(2026, 11, 17, 23, 0).astimezone())
+    learner.train()
 
     models = {m["device"]: m for m in client.get("/api/learning/models").json()["models"]}
     assert set(models) == {"Entry Light", "Living Room Light", "AC", "TV"}

@@ -881,6 +881,14 @@ function addEvent(ev) {
   if (ev.type === "person_exited") detail = `${p.name || "someone (no face seen)"} walked out at ${p.camera}`;
   if (ev.type === "presence_left" && p.via === "door")
     detail = `${p.name} (out the ${p.camera} door${p.guessed ? " — only one home, so it must be them" : ""})`;
+  if (ev.type === "preferences_applied") {
+    // One line per device: learned ones say why and how sure; unsure ones say what was held back.
+    const done = (p.applied || []).map((a) => a.learned
+      ? `${a.device} ${a.wording} (learned: ${a.because.join(", ") || "on arrival"} · ${Math.round(a.confidence * 100)}%)`
+      : `${a.device} ${a.wording}${a.saved ? " (saved)" : ""}`);
+    const held = (p.unsure || []).map((u) => `${u.device} ${u.wording}? only ${Math.round(u.confidence * 100)}% sure, left alone`);
+    detail = `${p.name}: ${[...done, ...held].join("; ") || "nothing to change"}`;
+  }
   box.insertAdjacentHTML("afterbegin",
     `<div><span class="t">${time(ev.timestamp)}</span><span class="${cls}">${esc(ev.type)}</span> — ${esc(detail)}</div>`);
   while (box.children.length > 100) box.lastChild.remove();

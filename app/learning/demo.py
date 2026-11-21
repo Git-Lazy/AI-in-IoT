@@ -64,10 +64,11 @@ def _arrival_times(rng: random.Random, weeks: int, now: datetime) -> list[dateti
     return out
 
 
-def seed(person_id: int, weeks: int = 6, rng_seed: int = 7) -> int:
-    """Write `weeks` of generated arrivals for one person. Returns how many."""
+def seed(person_id: int, weeks: int = 6, rng_seed: int = 7, now: datetime | None = None) -> int:
+    """Write `weeks` of generated arrivals for one person, ending at `now`
+    (local time; default: now). Returns how many."""
     rng = random.Random(rng_seed)
-    now = datetime.now().astimezone()
+    now = now or datetime.now().astimezone()
     with session_scope() as session:
         devices = [
             (d.id, d.kind, d.room)

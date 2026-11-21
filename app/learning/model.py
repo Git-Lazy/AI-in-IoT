@@ -291,11 +291,11 @@ def _explain(bounds: dict[str, list[float]]) -> list[str]:
             out.append("on the weekend" if has_lo else "on a weekday")
         elif name == "temp_f":
             if has_lo and has_hi:
-                out.append(f"between {lo:.0f}°F and {hi:.0f}°F inside")
+                out.append(f"when it's {lo:.0f}–{hi:.0f}°F inside")
             elif has_lo:
-                out.append(f"warmer than {lo:.0f}°F inside")
+                out.append(f"when it's warmer than {lo:.0f}°F inside")
             else:
-                out.append(f"{hi:.0f}°F or cooler inside")
+                out.append(f"when it's {hi:.0f}°F or cooler inside")
         elif name == "others_home":
-            out.append("someone else home" if has_lo else "nobody else home")
+            out.append("when someone else is home" if has_lo else "when nobody else is home")
     return out

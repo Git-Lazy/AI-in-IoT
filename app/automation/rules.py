@@ -291,44 +291,119 @@ def _device_ids(kinds: tuple[str, ...], room: str | None = None) -> list[str]:
         return [d.id for d in query]
 
 
-async def welcome_home(event: Event) -> None:
-    """Apply the arriving person's preferences -- only what they're allowed to use.
+@dataclass
+class _Step:
+    device_id: str
+    payload: dict[str, Any]
+    source: str                          # automation:arrival | automation:learned
+    detail: dict[str, Any]               # what the feed shows about it
 
-    No preferences saved: turn on the lights in the room where they were seen.
+
+async def welcome_home(event: Event) -> None:
+    """Set the house up for the person who just walked in.
+
+    In order of authority:
+      1. Saved preferences -- what they told us, always applied.
+      2. Learned preferences -- what they usually do in this situation, applied
+         only where the model beats "do the usual" and is confident (see
+         learning.model). "Usually leaves it alone" counts: then nothing happens.
+      3. Neither (nothing saved, nothing learned yet): lights on in the room
+         where they were seen.
+    Everything is limited to what the person is allowed to control.
     """
+    from app.learning.model import learner
+    from app.learning.samples import current_features, setting_of
+
+    models = learner.models(event.person_id) if settings.learning_apply else []
     with session_scope() as session:
         person = session.get(Person, event.person_id)
         if person is None:
             return
         name = person.name
-        prefs = session.query(Preference).filter(Preference.person_id == person.id).all()
-        plan: list[tuple[str, dict]] = []
-        skipped: list[str] = []
-        if prefs:
-            targets = [(p.device_id, p.payload) for p in prefs]
-        else:
+        saved = {p.device_id: p.payload for p in
+                 session.query(Preference).filter(Preference.person_id == person.id)}
+        features = current_features(session, person.id, event.timestamp)
+
+        steps: list[_Step] = [
+            _Step(d, payload, "automation:arrival", {"saved": True}) for d, payload in saved.items()
+        ]
+        unsure: list[dict[str, Any]] = []
+        for model in models:
+            if model.device_id in saved:
+                continue
+            guess = model.predict(features)
+            device = session.get(Device, model.device_id)
+            if guess.setting == learning.LEAVE or device is None:
+                continue
+            already = setting_of(device.kind, device.state or {}) == guess.setting
+            info = {
+                "device": device.name, "wording": guess.wording, "because": guess.because,
+                "confidence": round(guess.confidence, 2), "support": guess.support,
+            }
+            if not model.beats_baseline or guess.confidence < settings.learning_min_confidence:
+                unsure.append(info)
+            elif not already:
+                steps.append(_Step(model.device_id, learning.payload_for(device.kind, guess.setting),
+                                   "automation:learned", {**info, "learned": True}))
+        if not saved and not models:
             room = _camera_room(event)
-            targets = [(d, {"state": "ON"}) for d in _device_ids(("light",), room)]
-        for device_id, payload in targets:
-            device = session.get(Device, device_id)
+            steps = [_Step(d, {"state": "ON"}, "automation:arrival", {"default": True})
+                     for d in _device_ids(("light",), room)]
+
+        plan: list[_Step] = []
+        not_allowed: list[str] = []
+        for step in steps:
+            device = session.get(Device, step.device_id)
             if device is None:
                 continue
-            allowed, _ = access.can_control(session, person, device)
-            if allowed:
-                plan.append((device_id, payload))
+            if access.can_control(session, person, device)[0]:
+                step.detail.setdefault("device", device.name)
+                step.detail.setdefault("wording", _wording(device.kind, device.state or {}, step.payload))
+                plan.append(step)
             else:
-                skipped.append(device.name)
+                not_allowed.append(device.name)
 
-    done = 0
-    for device_id, payload in plan:
-        if await _command(device_id, payload, "automation:arrival", name):
-            done += 1
+    applied = [s.detail for s in plan if await _command(s.device_id, s.payload, s.source, name)]
+
+    learned = [d for d in applied if d.get("learned")]
     message = f"Welcome home, {name}."
-    if done:
-        message += f" Set {done} device(s) to your preferences."
-    if skipped:
-        message += f" Not allowed: {', '.join(skipped)}."
+    if learned:
+        message += " " + " ".join(
+            f"{d['device']} {d['wording']} — you usually do this "
+            f"{', '.join(d['because']) or 'when you get home'} "
+            f"({round(d['confidence'] * d['support'])} of {d['support']} times)."
+            for d in learned
+        )
+    from_saved = sum(1 for d in applied if d.get("saved"))
+    if from_saved:
+        message += f" Set {from_saved} device(s) to your saved preferences."
+    if any(d.get("default") for d in applied):
+        message += " Lights on."
+    if not_allowed:
+        message += f" Not allowed: {', '.join(not_allowed)}."
     notifier.send(message)
+
+    if applied or unsure:
+        await bus.publish(Event(
+            type=EventType.PREFERENCES_APPLIED, source="automation:arrival",
+            person_id=event.person_id,
+            payload={"name": name, "applied": applied, "unsure": unsure, "features": features},
+        ))
+
+
+def _wording(kind: str, state: dict[str, Any], payload: dict[str, Any]) -> str:
+    """A command in words ("on at 60%"), as the device will be once it's applied."""
+    from app.learning.samples import LEARNABLE_KINDS, describe, setting_of
+
+    try:
+        after = {**state, **devices.normalize(kind, payload, state)}
+    except devices.CommandError:
+        after = {**state, **payload}
+    if kind == "light" and str(after.get("state")).upper() == "ON":
+        return f"on at {after.get('brightness', 100)}%"     # exact, not the learning bucket
+    if kind in LEARNABLE_KINDS:
+        return describe(kind, setting_of(kind, after))
+    return str(after.get("state", "")).lower()
 
 
 async def away_shutdown(event: Event) -> None:

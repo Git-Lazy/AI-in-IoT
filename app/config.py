@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # Learned preferences (app/learning). After someone arrives, whatever they
     # change within this many minutes is what they "wanted" for that situation.
     learning_window_minutes: int = 15
+    # On arrival, apply a learned setting only if at least this share of similar
+    # past arrivals ended that way. Off = keep learning, never act on it.
+    learning_min_confidence: float = 0.7
+    learning_apply: bool = True
 
     # Admin
     # Admin login needs password + the admin's face on a camera. Turn off only

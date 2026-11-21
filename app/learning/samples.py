@@ -98,6 +98,17 @@ def features_at(when: datetime, temp_f: float | None, others_home: int) -> dict[
     }
 
 
+def current_features(session, person_id: int, when: datetime) -> dict[str, float]:
+    """The situation as `person_id` walks in at `when`: what the model sees."""
+    others = (
+        session.query(Person)
+        .filter(Person.is_home.is_(True), Person.id != person_id)
+        .count()
+    )
+    # Local time: habits follow the clock on the wall.
+    return features_at(when.astimezone(), _indoor_temp(session), others)
+
+
 def _indoor_temp(session) -> float | None:
     sensor = session.query(Device).filter(Device.kind == "temperature_sensor").first()
     if sensor is None:
@@ -128,16 +139,10 @@ async def on_arrival(event: Event) -> None:
     with session_scope() as session:
         if session.get(Person, event.person_id) is None:
             return
-        others = (
-            session.query(Person)
-            .filter(Person.is_home.is_(True), Person.id != event.person_id)
-            .count()
-        )
-        when = event.timestamp.astimezone()          # local time: habits follow the clock on the wall
         session.add(PreferenceSample(
             person_id=event.person_id,
             arrived_at=event.timestamp,
-            features=features_at(when, _indoor_temp(session), others),
+            features=current_features(session, event.person_id, event.timestamp),
             before=_settings_now(session),
         ))
     log.info("learning: recorded arrival of person %s", event.person_id)

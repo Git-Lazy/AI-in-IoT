@@ -30,6 +30,7 @@ class EventType(str, Enum):
     PERSON_EXITED = "person_exited"      # walked out across it
     PRESENCE_ARRIVED = "presence_arrived"
     PRESENCE_LEFT = "presence_left"
+    PREFERENCES_APPLIED = "preferences_applied"   # what welcome_home set on arrival, and why
     SENSOR_READING = "sensor_reading"
     DEVICE_STATE = "device_state"
     DEVICE_COMMAND = "device_command"
