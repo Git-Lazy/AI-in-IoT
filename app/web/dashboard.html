@@ -78,7 +78,7 @@
     #cmd-status { min-height: 18px; margin: 0 0 8px; font-size: 13px; }
 
     /* admin */
-    #admin { margin: 0 16px 16px; }
+    #admin { margin: 16px; }
     .tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
     .tabs button { border-radius: 6px 6px 0 0; border-bottom: 0; background: transparent; color: var(--muted); }
     .tabs button.active { background: var(--panel2); color: var(--text); border-color: var(--line); }
@@ -98,7 +98,7 @@
     /* house view */
     #house { margin: 16px; }
     #house-scroll { overflow-x: auto; }
-    #house-wrap { position: relative; min-width: 720px; }
+    #house-wrap { position: relative; min-width: 640px; max-width: 820px; margin: 0 auto; }
     #house-svg { width: 100%; display: block; user-select: none; }
     #house-svg .hdev { cursor: pointer; }
     #house-svg .hdev:hover .hit { stroke: var(--accent); }
@@ -123,6 +123,7 @@
     <nav class="views">
       <button data-view="dash" class="active" onclick="showView('dash')">Dashboard</button>
       <button data-view="house" onclick="showView('house')">House view</button>
+      <button data-view="admin" id="admin-tab" onclick="showView('admin')" style="display:none">Admin</button>
     </nav>
     <span class="pill" id="s-ws">socket</span>
     <span class="pill" id="s-mqtt">mqtt</span>
@@ -637,8 +638,8 @@ function showView(v) {
   document.querySelectorAll(".views button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   document.querySelector("main").style.display = v === "dash" ? "" : "none";
   $("house").style.display = v === "house" ? "" : "none";
-  $("admin").style.display = v === "dash" && (status.admin || status.setup_required) ? "" : "none";
-  try { history.replaceState(null, "", v === "house" ? "#house" : location.pathname); } catch {}
+  $("admin").style.display = v === "admin" ? "" : "none";
+  try { history.replaceState(null, "", v === "dash" ? location.pathname : "#" + v); } catch {}
   if (v === "house") renderHouse(); else closeHousePop();
 }
 
@@ -934,7 +935,10 @@ async function refreshAdmin() {
   $("logout-btn").style.display = status.admin ? "" : "none";
   $("admin-who").textContent = status.admin ? `Admin: ${status.admin.name}`
     : status.setup_required ? "Setup mode — no admin yet" : "";
-  $("admin").style.display = (status.admin || status.setup_required) && view === "dash" ? "" : "none";
+  // Admin tools live in their own tab, shown only to the admin (or during setup).
+  const adminOk = !!(status.admin || status.setup_required);
+  $("admin-tab").style.display = adminOk ? "" : "none";
+  if (!adminOk && view === "admin") showView("dash");
   $("setup").style.display = status.setup_required ? "" : "none";
   // Setup mode can enroll faces (the admin's own) before the admin exists.
   $("admin-tools").style.display = status.admin || status.setup_required ? "" : "none";
@@ -1201,6 +1205,7 @@ async function login() {
     $("login").close();
     if (r.warnings.length) alert(r.warnings.join("\n"));
     await refreshAdmin();
+    showView("admin");
   } catch (e) { say(el, e.message, "bad"); }
   finally { $("login-go").disabled = false; }
 }
@@ -1223,6 +1228,7 @@ $("login-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") logi
 (async () => {
   await refreshAdmin();
   if (location.hash === "#house") showView("house");
+  if (location.hash === "#admin" && (status.admin || status.setup_required)) showView("admin");
   loadHealth(); loadPeople(); loadDevices(); loadNotifications(); loadCameras(); connect();
   setInterval(loadHealth, 10000);
   setInterval(loadCameras, 2000);
