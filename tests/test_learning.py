@@ -122,6 +122,7 @@ def test_samples_endpoint(client):
     _arrive(ids["sam"])
 
     body = client.get("/api/learning/samples").json()
-    assert body["totals"] == {"Sam": {"complete": 1, "open": 1}}
+    assert body["totals"] == {"Sam": {"complete": 1, "open": 1, "demo": 0}}
+    assert body["recent"][0]["arrived_at"].endswith("+00:00")     # UTC, so the browser shows local time
     # The welcome rule's lights stayed on, so they count as wanted too.
     assert body["recent"][1]["changed"]["TV"] == "on"

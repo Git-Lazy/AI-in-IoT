@@ -65,11 +65,12 @@ def test_demo_history_trains_explainable_models(client):
     assert by["AC"]["setting"].startswith("cool")
     assert by["TV"]["setting"] == "ON"
     assert all(0 < p["confidence"] <= 1 and p["support"] >= 3 for p in preds)
+    assert by["Living Room Light"]["decision"] == "apply"     # same call the arrival rule makes
 
     # Weekday morning, mild: nothing to do.
     preds = client.get(f"/api/learning/predict/{ids['sam']}",
                        params={"hour": 9, "weekend": False, "temp_f": 71}).json()["predictions"]
-    assert all(p["setting"] == LEAVE for p in preds)
+    assert all(p["setting"] == LEAVE and p["decision"] == "leave" for p in preds)
 
     r = client.delete("/api/learning/demo-history", headers=h)
     assert r.json()["removed"] >= MIN_SAMPLES and r.json()["models"] == 0

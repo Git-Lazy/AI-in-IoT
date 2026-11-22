@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import auth
+from app.config import settings
 from app.db import get_db
 from app.db.models import Device, Person, PreferenceSample
 from app.learning import LEAVE, demo
@@ -27,8 +28,9 @@ def samples(limit: int = 50, db: Session = Depends(get_db)):
 
     totals: dict[str, dict[str, int]] = {}
     for s in rows:
-        t = totals.setdefault(names.get(s.person_id, "?"), {"complete": 0, "open": 0})
+        t = totals.setdefault(names.get(s.person_id, "?"), {"complete": 0, "open": 0, "demo": 0})
         t["open" if s.labels is None else "complete"] += 1
+        t["demo"] += s.source == "demo"
 
     recent = []
     for s in rows.limit(max(1, min(limit, 500))):
@@ -40,7 +42,7 @@ def samples(limit: int = 50, db: Session = Depends(get_db)):
         recent.append({
             "id": s.id,
             "person": names.get(s.person_id, "?"),
-            "arrived_at": s.arrived_at.isoformat(),
+            "arrived_at": _utc(s.arrived_at).isoformat(),
             "features": s.features,
             "status": "open" if s.labels is None else "complete",
             "changed": changed,
@@ -54,6 +56,8 @@ def models(person_id: int | None = None):
     """Every trained model: accuracy vs. the "do the usual" baseline, and its rules."""
     return {
         "trained_at": learner.trained_at.isoformat() if learner.trained_at else None,
+        "min_confidence": settings.learning_min_confidence,
+        "applying": settings.learning_apply,
         "models": [m.to_dict() for m in learner.models(person_id)],
     }
 
@@ -78,7 +82,10 @@ def predict(
         features["hour"] = hour
     if weekend is not None:
         features["weekend"] = int(weekend)
-    return {"features": features, "predictions": [p.to_dict() for p in learner.predict(person_id, features)]}
+    return {
+        "features": features,
+        "predictions": [{**p.to_dict(), "decision": d} for p, d in learner.predict(person_id, features)],
+    }
 
 
 class DemoHistoryIn(BaseModel):
@@ -103,3 +110,8 @@ def add_demo_history(body: DemoHistoryIn, db: Session = Depends(get_db), admin=D
 def remove_demo_history(_admin=Depends(auth.require_admin)):
     removed = demo.clear()
     return {"removed": removed, "models": len(learner.train())}
+
+
+def _utc(ts: datetime) -> datetime:
+    """SQLite hands datetimes back without a timezone; they were stored in UTC."""
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)

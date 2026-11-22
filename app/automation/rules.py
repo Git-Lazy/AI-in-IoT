@@ -333,14 +333,15 @@ async def welcome_home(event: Event) -> None:
                 continue
             guess = model.predict(features)
             device = session.get(Device, model.device_id)
-            if guess.setting == learning.LEAVE or device is None:
+            verdict = model.decide(guess)
+            if verdict == "leave" or device is None:
                 continue
             already = setting_of(device.kind, device.state or {}) == guess.setting
             info = {
                 "device": device.name, "wording": guess.wording, "because": guess.because,
                 "confidence": round(guess.confidence, 2), "support": guess.support,
             }
-            if not model.beats_baseline or guess.confidence < settings.learning_min_confidence:
+            if verdict == "unsure":
                 unsure.append(info)
             elif not already:
                 steps.append(_Step(model.device_id, learning.payload_for(device.kind, guess.setting),

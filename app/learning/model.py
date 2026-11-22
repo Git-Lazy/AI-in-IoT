@@ -94,6 +94,21 @@ class DeviceModel:
             because=_explain(bounds),
         )
 
+    def decide(self, guess: Prediction) -> str:
+        """What the house does with a guess: "apply", "unsure" (held back) or "leave".
+
+        Applied only when this model beats "do the usual" and enough similar
+        past arrivals agree. One place, so the dashboard's what-if tester and
+        the real arrival can't disagree.
+        """
+        from app.config import settings
+
+        if guess.setting == LEAVE:
+            return "leave"
+        if not self.beats_baseline or guess.confidence < settings.learning_min_confidence:
+            return "unsure"
+        return "apply"
+
     def rules(self) -> list[dict[str, Any]]:
         """The tree as "when ... -> setting (n arrivals, x% of them)" rules."""
         t = self.tree.tree_
@@ -186,8 +201,13 @@ class Learner:
             found = list(self._models.values())
         return [m for m in found if person_id is None or m.person_id == person_id]
 
-    def predict(self, person_id: int, features: dict[str, float]) -> list[Prediction]:
-        return [m.predict(features) for m in self.models(person_id)]
+    def predict(self, person_id: int, features: dict[str, float]) -> list[tuple[Prediction, str]]:
+        """Each model's guess for this situation, with what the house would do about it."""
+        out = []
+        for m in self.models(person_id):
+            guess = m.predict(features)
+            out.append((guess, m.decide(guess)))
+        return out
 
 
 learner = Learner()

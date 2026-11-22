@@ -111,6 +111,40 @@
     #house-pop .top { padding-right: 26px; }
     .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 
+    /* learning view */
+    #learning { margin: 16px; }
+    .learn-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+    .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .stat .v { font-size: 22px; font-variant-numeric: tabular-nums; }
+    .stat .k { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .learn-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .learn-grid { grid-template-columns: 1fr; } }
+    .learn-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+    .acc-track { position: relative; height: 10px; background: #2a313b; border-radius: 4px; margin: 2px 0 6px; }
+    .acc-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #3d8fe0; border-radius: 0 4px 4px 0; }
+    .acc-base { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 2px var(--panel2); }
+    .acc-lbl { font-size: 12px; color: var(--muted); }
+    .acc-lbl b { color: var(--text); font-weight: 600; }
+    .acc-key { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .acc-key i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .acc-key .sw { width: 18px; height: 8px; background: #3d8fe0; border-radius: 2px; }
+    .acc-key .tick { width: 2px; height: 14px; background: var(--text); }
+    .rules { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+    .rules li { padding: 5px 0; border-top: 1px dashed var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+    .rules li.leave { color: var(--muted); }
+    .rules .n { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .verdict { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); margin-left: auto; white-space: nowrap; }
+    .verdict.good { color: var(--ok); border-color: #1f5c3a; }
+    .verdict.meh { color: var(--warn); border-color: #5c4a1f; }
+    .whatif .field { display: grid; grid-template-columns: 70px 1fr 64px; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+    .whatif .field .val { text-align: right; font-variant-numeric: tabular-nums; }
+    .whatif .field .row { flex-wrap: nowrap; }
+    .wi-row { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+    .wi-row .why { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .chip.apply { color: var(--ok); border-color: #1f5c3a; }
+    .chip.unsure { color: var(--warn); border-color: #5c4a1f; }
+    .chip.leave { color: var(--muted); }
+
     dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: min(360px, 92vw); }
     dialog::backdrop { background: rgba(0,0,0,.55); }
     dialog h2 { margin: 0 0 12px; font-size: 15px; }
@@ -123,6 +157,7 @@
     <nav class="views">
       <button data-view="dash" class="active" onclick="showView('dash')">Dashboard</button>
       <button data-view="house" onclick="showView('house')">House view</button>
+      <button data-view="learning" onclick="showView('learning')">Learning</button>
       <button data-view="admin" id="admin-tab" onclick="showView('admin')" style="display:none">Admin</button>
     </nav>
     <span class="pill" id="s-ws">socket</span>
@@ -203,6 +238,54 @@
         <span>🔒 lock</span><span>🚗 garage door</span><span>● motion (pulses red)</span><span>🎥 camera · who it sees</span>
       </div>
       <div id="house-other"></div>
+    </div>
+  </section>
+
+  <!-- Learning view: what the house has learned from arrivals, and a what-if tester. -->
+  <section id="learning" style="display:none">
+    <h2>Learning <span class="right hint" style="margin:0" id="learn-trained"></span></h2>
+    <div class="body">
+      <div class="row">
+        <span class="hint" style="margin:0">Person</span>
+        <select id="learn-person" onchange="learnPerson = +this.value; renderLearning()"></select>
+        <span id="learn-admin" class="row" style="display:none">
+          <button onclick="learnAction('train')">Retrain</button>
+          <button onclick="learnAction('demo')">Add 6 weeks of demo history</button>
+          <button class="danger" onclick="learnAction('clear')">Remove demo history</button>
+        </span>
+        <span id="learn-status" class="hint" style="margin:0"></span>
+      </div>
+      <div class="learn-stats" id="learn-stats"></div>
+      <div class="learn-grid">
+        <div>
+          <h3>What it learned, per device</h3>
+          <div class="acc-key">
+            <span><i class="sw"></i>model accuracy (5-fold cross-validated)</span>
+            <span><i class="tick"></i>always choosing the usual (baseline)</span>
+          </div>
+          <div class="learn-models" id="learn-models"></div>
+        </div>
+        <div>
+          <section class="whatif">
+            <h2>What would it do if&hellip;</h2>
+            <div class="body">
+              <div class="field"><span>Time</span>
+                <input type="range" id="wi-hour" min="0" max="23.75" step="0.25" oninput="whatIf()"><span class="val" id="wi-hour-v"></span></div>
+              <div class="field"><span>Day</span>
+                <span class="row"><button id="wi-weekday" onclick="wiDay(false)">Weekday</button>
+                  <button id="wi-weekend" onclick="wiDay(true)">Weekend</button></span><span></span></div>
+              <div class="field"><span>Inside</span>
+                <input type="range" id="wi-temp" min="58" max="90" step="1" oninput="whatIf()"><span class="val" id="wi-temp-v"></span></div>
+              <div class="field"><span>Others</span>
+                <label class="row" style="font-size:13px"><input type="checkbox" id="wi-others" onchange="whatIf()"> someone else is home</label><span></span></div>
+              <div id="wi-out"></div>
+            </div>
+          </section>
+          <h3 style="margin-top:16px">Recent arrivals (training examples)</h3>
+          <div class="wrap"><table><thead><tr><th>When</th><th>Who</th><th>Situation</th><th>What changed</th></tr></thead>
+            <tbody id="learn-recent"></tbody></table></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -639,6 +722,8 @@ function showView(v) {
   document.querySelector("main").style.display = v === "dash" ? "" : "none";
   $("house").style.display = v === "house" ? "" : "none";
   $("admin").style.display = v === "admin" ? "" : "none";
+  $("learning").style.display = v === "learning" ? "" : "none";
+  if (v === "learning") renderLearning();
   try { history.replaceState(null, "", v === "dash" ? location.pathname : "#" + v); } catch {}
   if (v === "house") renderHouse(); else closeHousePop();
 }
@@ -895,6 +980,8 @@ function addEvent(ev) {
   while (box.children.length > 100) box.lastChild.remove();
 
   if (ev.type.startsWith("presence")) loadPeople();
+  if (view === "learning" && (ev.type.startsWith("presence") || ev.type === "preferences_applied"))
+    setTimeout(renderLearning, 500);
   if (["unknown_person", "access_denied"].includes(ev.type) || ev.type.startsWith("presence")) loadNotifications();
 }
 
@@ -1223,11 +1310,141 @@ function showTab(btn) {
 
 $("login-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
 
+// --------------------------------------------------------------- learning
+
+let learnPerson = null, wiWeekend = null, wiTimer = null;
+
+function fmtHour(h) {
+  const q = Math.round(h * 4), hh = Math.floor(q / 4) % 24, mm = (q % 4) * 15;
+  const ap = hh < 12 ? "am" : "pm", h12 = hh % 12 || 12;
+  return mm ? `${h12}:${String(mm).padStart(2, "0")}${ap}` : `${h12}${ap}`;
+}
+const pct = (x) => `${Math.round(x * 100)}%`;
+const canAdmin = () => isAdmin() || status.setup_required;
+
+async function renderLearning() {
+  let m, s;
+  try {
+    [m, s] = await Promise.all([api("/api/learning/models"), api("/api/learning/samples?limit=200")]);
+  } catch (e) { $("learn-status").textContent = e.message; return; }
+  if (!people.length) await loadPeople();
+
+  // Person picker: default to whoever has models, else the first person.
+  if (learnPerson == null || !people.some((p) => p.id === learnPerson))
+    learnPerson = (m.models[0] || {}).person_id ?? (people[0] || {}).id ?? null;
+  $("learn-person").innerHTML = people.map((p) =>
+    `<option value="${p.id}" ${p.id === learnPerson ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  $("learn-admin").style.display = canAdmin() ? "" : "none";
+  $("learn-trained").textContent = m.trained_at ? `retrained ${time(m.trained_at)}` : "";
+
+  const name = (people.find((p) => p.id === learnPerson) || {}).name;
+  const mine = m.models.filter((x) => x.person_id === learnPerson);
+  const t = s.totals[name] || { complete: 0, open: 0, demo: 0 };
+  const learned = mine.filter((x) => x.accuracy > x.baseline).length;
+  $("learn-stats").innerHTML = `
+    <div class="stat"><div class="v">${t.complete}</div><div class="k">arrivals learned from
+      (${t.complete - t.demo} real · ${t.demo} generated)${t.open ? ` · ${t.open} in progress` : ""}</div></div>
+    <div class="stat"><div class="v">${learned} / ${mine.length}</div><div class="k">devices where it beats "do the usual"</div></div>
+    <div class="stat"><div class="v">${pct(m.min_confidence)}</div><div class="k">of similar arrivals must agree before it acts${m.applying ? "" : " (acting is OFF)"}</div></div>`;
+
+  $("learn-models").innerHTML = mine.length ? mine.map(modelCard).join("")
+    : `<p class="empty">Nothing learned yet for ${esc(name || "this person")}. Each device needs 8 finished
+       arrivals: real ones come in as they walk in${canAdmin() ? ", or add demo history above" : ""}.</p>`;
+
+  const rows = s.recent.filter((r) => r.person === name).slice(0, 12);
+  $("learn-recent").innerHTML = rows.map((r) => {
+    const f = r.features || {};
+    const changed = Object.entries(r.changed).map(([d, w]) => `${esc(d)} ${esc(w)}`).join(", ");
+    const when = new Date(r.arrived_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+    return `<tr><td class="t">${when}</td>
+      <td>${esc(r.person)}${r.source === "demo" ? ' <span class="badge" style="margin:0">generated</span>' : ""}</td>
+      <td class="hint" style="margin:0">${fmtHour(f.hour ?? 0)} · ${f.weekend ? "weekend" : "weekday"} · ${Math.round(f.temp_f ?? 0)}°F</td>
+      <td>${r.status === "open" ? '<span class="hint" style="margin:0">watching…</span>'
+            : changed || '<span class="hint" style="margin:0">nothing</span>'}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="empty">No arrivals yet.</td></tr>`;
+
+  // What-if: start from "right now" the first time.
+  if (wiWeekend == null) {
+    const now = new Date();
+    $("wi-hour").value = now.getHours() + Math.floor(now.getMinutes() / 15) / 4;
+    $("wi-temp").value = 72;
+    wiWeekend = now.getDay() === 0 || now.getDay() === 6;
+  }
+  wiDay(wiWeekend);
+}
+
+function modelCard(x) {
+  const good = x.accuracy > x.baseline;
+  const tip = `Right on ${pct(x.accuracy)} of past arrivals it hadn't seen (5-fold cross-validation). `
+    + `Always choosing the most common setting would be right ${pct(x.baseline)} of the time.`;
+  const rules = x.rules.map((r) => `<li class="${r.setting === "leave" ? "leave" : ""}">
+      <span>${esc(r.when.join(" · "))}</span><span>→ <b>${esc(r.wording)}</b></span>
+      <span class="n" title="${r.arrivals} past arrivals matched this rule; ${pct(r.share)} of them ended this way">${r.arrivals} arrivals · ${pct(r.share)}</span></li>`).join("");
+  return `<div class="dev">
+    <div class="top"><span class="name">${esc(x.device)}</span>
+      <span class="verdict ${good ? "good" : "meh"}">${good ? "✓ learned" : "– no better than the usual yet"}</span></div>
+    <div title="${esc(tip)}">
+      <div class="acc-track"><div class="acc-bar" style="width:${pct(x.accuracy)}"></div>
+        <div class="acc-base" style="left:${pct(x.baseline)}"></div></div>
+      <div class="acc-lbl"><b>${pct(x.accuracy)}</b> right · the usual alone: ${pct(x.baseline)} · ${x.samples} arrivals</div>
+    </div>
+    <ol class="rules">${rules}</ol>
+  </div>`;
+}
+
+function wiDay(weekend) {
+  wiWeekend = weekend;
+  $("wi-weekday").classList.toggle("on", !weekend);
+  $("wi-weekend").classList.toggle("on", weekend);
+  whatIf();
+}
+
+function whatIf() {
+  $("wi-hour-v").textContent = fmtHour(+$("wi-hour").value);
+  $("wi-temp-v").textContent = `${$("wi-temp").value}°F`;
+  clearTimeout(wiTimer);
+  wiTimer = setTimeout(async () => {
+    if (learnPerson == null) return;
+    const q = new URLSearchParams({ hour: $("wi-hour").value, weekend: wiWeekend, temp_f: $("wi-temp").value,
+                                    others_home: $("wi-others").checked ? 1 : 0 });
+    let r;
+    try { r = await api(`/api/learning/predict/${learnPerson}?${q}`); }
+    catch (e) { $("wi-out").textContent = e.message; return; }
+    const label = { apply: "✓ would do it", unsure: "? not sure, leaves it", leave: "– leaves it alone" };
+    $("wi-out").innerHTML = r.predictions.length ? r.predictions.map((p) => `<div class="wi-row">
+        <div class="row"><b>${esc(p.device)}</b>
+          <span class="chip ${p.decision}" style="margin-left:auto">${label[p.decision]}</span></div>
+        <div class="why">${p.decision === "leave" ? "usually left as it is" : esc(p.wording)}
+          — ${esc(p.because.join(", ") || "whenever they arrive")} · ${Math.round(p.confidence * p.support)} of ${p.support} similar arrivals</div>
+      </div>`).join("") : '<p class="empty">No models yet for this person.</p>';
+  }, 120);
+}
+
+async function learnAction(kind) {
+  const el = $("learn-status");
+  try {
+    if (kind === "train") {
+      const r = await api("/api/learning/train", { method: "POST" });
+      el.textContent = `Retrained ${r.models} model(s).`;
+    } else if (kind === "demo") {
+      const r = await api("/api/learning/demo-history",
+        { method: "POST", body: JSON.stringify({ person_id: learnPerson, weeks: 6 }) });
+      el.textContent = `Added ${r.added} generated arrivals; ${r.models} model(s) trained.`;
+    } else {
+      if (!confirm("Remove all generated arrivals? Real ones stay.")) return;
+      const r = await api("/api/learning/demo-history", { method: "DELETE" });
+      el.textContent = `Removed ${r.removed} generated arrivals.`;
+    }
+  } catch (e) { el.textContent = e.message; return; }
+  renderLearning();
+}
+
 // ------------------------------------------------------------------- boot
 
 (async () => {
   await refreshAdmin();
   if (location.hash === "#house") showView("house");
+  if (location.hash === "#learning") showView("learning");
   if (location.hash === "#admin" && (status.admin || status.setup_required)) showView("admin");
   loadHealth(); loadPeople(); loadDevices(); loadNotifications(); loadCameras(); connect();
   setInterval(loadHealth, 10000);
