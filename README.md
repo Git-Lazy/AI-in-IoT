@@ -271,6 +271,29 @@ cosine distance from 0.311 (Haar) to 0.173, and the worst pair from 0.540 to
 cropper they were made with (`facenet-vggface2/mtcnn`); changing the cropper
 means re-enrolling.
 
+## Learned preferences
+
+Every arrival is saved as a training example: the situation (time, weekday or
+weekend, indoor temperature, whether anyone else is home) and what the person
+changed in the next 15 minutes. A small scikit-learn decision tree per person
+and device learns from these. On arrival the house applies a learned setting
+only when the model beats "always do the usual" in cross-validation and at
+least `LEARNING_MIN_CONFIDENCE` (70%) of similar past arrivals agree. Locks and
+the garage are never learned. The **Learning** tab shows the rules in plain
+words and has a "what would it do if…" tester.
+
+```powershell
+python scripts/train_preferences.py --demo 6     # add 6 weeks of generated history and print the rules
+python scripts/evaluate_preferences.py           # learned vs. saved preferences on unseen arrivals
+```
+
+The evaluation simulates 20 households, trains on their history and replays
+the next 4 weeks of arrivals, which nothing was trained on. It writes tables
+and charts to `results/preferences/`. After 6 weeks of history, learned
+preferences had **93%** of devices set right on arrival, against **59%** for the
+best possible saved preferences and 58% for doing nothing. The ceiling, set by
+how consistent the person is, was 96%.
+
 ## Testing without hardware
 
 Point `CAMERA_SOURCE` at a video file instead of a webcam index:

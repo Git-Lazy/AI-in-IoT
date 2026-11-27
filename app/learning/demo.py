@@ -64,6 +64,28 @@ def _arrival_times(rng: random.Random, weeks: int, now: datetime) -> list[dateti
     return out
 
 
+def generate(devices: list[tuple[str, str, str]], weeks: int, rng: random.Random,
+             now: datetime, noise: float = NOISE) -> list[tuple[datetime, dict, dict[str, str]]]:
+    """Arrivals that follow the hidden habits: (when, features, {device_id: setting}).
+
+    `devices` is (device_id, kind, room). Pure -- no database -- so the
+    evaluation script can generate as many households as it likes.
+    """
+    out = []
+    for when in _arrival_times(rng, weeks, now):
+        # Indoor temperature: warmer in the afternoon, plus a hot or cold spell now and then.
+        temp = rng.gauss(72, 6) + (3 if 12 <= when.hour <= 18 else 0)
+        features = features_at(when, temp, int(rng.random() < 0.25))
+        labels = {}
+        for device_id, kind, room in devices:
+            label = habit(features, kind, room)
+            if rng.random() < noise:
+                label = rng.choice([LEAVE, label, _other(kind, rng)])
+            labels[device_id] = label
+        out.append((when, features, labels))
+    return out
+
+
 def seed(person_id: int, weeks: int = 6, rng_seed: int = 7, now: datetime | None = None) -> int:
     """Write `weeks` of generated arrivals for one person, ending at `now`
     (local time; default: now). Returns how many."""
@@ -76,25 +98,14 @@ def seed(person_id: int, weeks: int = 6, rng_seed: int = 7, now: datetime | None
         ]
         if not devices:
             raise LookupError("no lights, plugs or AC registered -- add the demo devices first")
-        rows = 0
-        for when in _arrival_times(rng, weeks, now):
-            # Indoor temperature: warmer in the afternoon, plus a hot or cold spell now and then.
-            temp = rng.gauss(72, 6) + (3 if 12 <= when.hour <= 18 else 0)
-            features = features_at(when, temp, int(rng.random() < 0.25))
-            labels = {}
-            before = {}
-            for device_id, kind, room in devices:
-                before[device_id] = setting_of(kind, {})       # coming home to a house that's off
-                label = habit(features, kind, room)
-                if rng.random() < NOISE:
-                    label = rng.choice([LEAVE, label, _other(kind, rng)])
-                labels[device_id] = label
+        rows = generate(devices, weeks, rng, now)
+        for when, features, labels in rows:
+            before = {d: setting_of(kind, {}) for d, kind, _ in devices}   # coming home to a house that's off
             session.add(PreferenceSample(
                 person_id=person_id, arrived_at=when.astimezone(timezone.utc),
                 features=features, before=before, labels=labels, source="demo",
             ))
-            rows += 1
-    return rows
+    return len(rows)
 
 
 def _other(kind: str, rng: random.Random) -> str:
