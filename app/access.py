@@ -30,6 +30,33 @@ ROLE_DEFAULTS: dict[str, dict[str, bool]] = {
 }
 
 
+# Which kinds need a recognised face before a dashboard button works, unless the
+# admin changes it per device. Lights and the TV are for anyone in the house;
+# the AC, lock and garage are not.
+FACE_CHECK_DEFAULTS: dict[str, bool] = {
+    "light": False, "switch": False, "thermostat": True, "lock": True, "garage": True,
+}
+
+
+def needs_face(device: Device, session: Session | None = None) -> bool:
+    """Must the camera recognise someone before a dashboard button works?
+
+    The admin's per-device choice wins. Otherwise the kind's default -- except
+    that a device anyone has been blocked from is always checked, or the block
+    couldn't be enforced.
+    """
+    if device.face_check is not None:
+        return device.face_check
+    if FACE_CHECK_DEFAULTS.get(device.kind, True):
+        return True
+    if session is None:
+        return False
+    return session.query(AccessRule).filter(
+        AccessRule.allowed.is_(False),
+        AccessRule.target.in_([device_target(device.id), kind_target(device.kind)]),
+    ).first() is not None
+
+
 def kind_target(kind: str) -> str:
     return f"kind:{kind}"
 

@@ -159,10 +159,25 @@ started a new track; walk a little slower or improve the lighting.
 
 ## Roles and camera-checked control
 
-Every device button is checked against **whoever the camera in that device's
-room can see** (`app/access.py`, `app/api/routes_devices.py`). Nobody
-recognized, or the person isn't allowed → refused, logged as `access_denied`,
-and a notification is raised. A logged-in admin skips the camera check.
+Devices marked 🔒 on the dashboard are checked against **whoever the camera in
+that device's room can see** (`app/access.py`, `app/api/routes_devices.py`).
+Nobody recognized, or the person isn't allowed → refused, logged as
+`access_denied`, and a notification is raised. A logged-in admin skips the
+camera check.
+
+Not everything needs a face. By default **lights and the TV are open to anyone**
+in the house, while the AC, door lock and garage are checked. The admin can
+change this per device under Admin → Devices → *Face check*. If the admin blocks
+someone from an open device, that device is checked from then on, since
+otherwise the block couldn't be enforced. (This came out of user testing: testers
+asked why anyone would need face recognition just to watch TV.)
+
+**Privacy.** Only people who agreed to be enrolled are recognised. Their face is
+stored as a 512-number embedding, not a photo, and *Forget faces* deletes it.
+Anyone else is only "unknown", and nothing about them is stored. Video is never
+recorded. Unknown-person phone alerts include one camera snapshot, sent through
+ntfy; set `ALERT_SNAPSHOTS=false` for text-only alerts. The dashboard shows this
+under *Privacy: what the cameras keep*.
 
 | Role | Lights | Plugs / TV | AC | Door lock | Garage |
 |---|---|---|---|---|---|

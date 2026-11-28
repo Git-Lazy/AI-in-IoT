@@ -84,6 +84,16 @@ class Device(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)         # last known state
     online: Mapped[bool] = mapped_column(Boolean, default=False)
     last_update: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Must the camera recognise someone allowed before a dashboard button works?
+    # None = the default for its kind (see app/access.py FACE_CHECK_DEFAULTS).
+    face_check: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
+
+    @property
+    def needs_face(self) -> bool:
+        from sqlalchemy.orm import object_session
+
+        from app.access import needs_face
+        return needs_face(self, object_session(self))
 
 
 class AccessRule(Base):

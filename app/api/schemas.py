@@ -39,6 +39,8 @@ class DeviceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     room: str | None = None
     transport: Literal["simulated", "mqtt"] | None = None
+    # "default" = the kind's default (lights/TV open; AC, lock, garage checked)
+    face_check: Literal["default", "on", "off"] | None = None
 
 
 class DeviceOut(BaseModel):
@@ -52,6 +54,8 @@ class DeviceOut(BaseModel):
     state: dict[str, Any]
     online: bool
     last_update: datetime | None
+    face_check: bool | None = None       # the admin's choice; None = kind default
+    needs_face: bool = True              # what actually applies
 
 
 class CommandIn(BaseModel):

@@ -57,6 +57,9 @@ class Settings(BaseSettings):
 
     # Learned preferences (app/learning). After someone arrives, whatever they
     # change within this many minutes is what they "wanted" for that situation.
+    # Attach a camera snapshot to "unknown person" phone alerts. The snapshot goes
+    # through the ntfy server; nothing about the person is stored by the system.
+    alert_snapshots: bool = True
     learning_window_minutes: int = 15
     # On arrival, apply a learned setting only if at least this share of similar
     # past arrivals ended that way. Off = keep learning, never act on it.

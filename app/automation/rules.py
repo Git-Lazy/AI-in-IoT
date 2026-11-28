@@ -433,7 +433,7 @@ async def unknown_at_door(event: Event) -> None:
         f"Unrecognized person at {camera}.",
         priority="high",
         title="Unknown person",
-        image=_camera_snapshot(event),
+        image=_camera_snapshot(event) if settings.alert_snapshots else None,
         key=f"unknown:{camera}",
     )
 
@@ -446,7 +446,7 @@ async def unknown_entered(event: Event) -> None:
         f"Someone came in at {camera} ({seen}).",
         priority="high",
         title="Unknown person entered",
-        image=_camera_snapshot(event),
+        image=_camera_snapshot(event) if settings.alert_snapshots else None,
         key=f"unknown:{camera}",         # shares the cooldown with unknown_at_door
     )
 

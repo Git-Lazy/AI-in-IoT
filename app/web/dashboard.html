@@ -71,6 +71,13 @@
     .dev .name { font-weight: 600; font-size: 14px; }
     .badge { font-size: 10px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: auto; white-space: nowrap; }
     .badge.sim { color: #b89bff; border-color: #4a3b73; }
+    .badges { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .badges .badge { margin-left: 0; }
+    .badge.face { color: var(--warn); border-color: #5c4a1f; }
+    .privacy { margin: 0 12px 12px; font-size: 12px; color: var(--muted); }
+    .privacy summary { cursor: pointer; color: var(--text); }
+    .privacy ul { margin: 6px 0 0; padding-left: 18px; }
+    .privacy li { margin: 3px 0; }
     .dev .state { font-size: 13px; color: var(--muted); }
     .dev .big { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
     .dev .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -194,6 +201,17 @@
           </div>
         </div>
         <div class="body" id="at-camera"><span class="hint" style="margin:0">camera starting…</span></div>
+        <details class="privacy">
+          <summary>Privacy: what the cameras keep</summary>
+          <ul>
+            <li>Only people who <b>agreed to be enrolled</b> are recognised. Their face is stored as a list of
+              512 numbers, not a photo, and <i>Forget faces</i> deletes it.</li>
+            <li>Anyone else is just <b>"unknown"</b>. Nothing about them is saved, and video is never recorded.</li>
+            <li id="privacy-snap">Alerts about an unknown person include one camera snapshot, sent to the
+              owner's phone through ntfy.</li>
+            <li>Arrivals, departures and device use are logged with the person's name.</li>
+          </ul>
+        </details>
       </section>
       <section>
         <h2>Live events</h2>
@@ -203,7 +221,7 @@
 
     <div class="col">
       <section>
-        <h2>Devices <span class="right hint" style="margin:0">checked against whoever the camera sees</span></h2>
+        <h2>Devices <span class="right hint" style="margin:0">🔒 needs a recognised face · the rest are open to anyone</span></h2>
         <div class="body">
           <div id="cmd-status"></div>
           <div id="devices"><div class="empty">no devices yet</div></div>
@@ -388,8 +406,9 @@
           <button class="danger" onclick="clearFaces()">Forget faces</button>
         </div>
         <div class="hint" id="enroll-status">
-          Look at the camera and press Capture. Aim for about 10: straight on, turned a little left
-          and right, chin up and down, and a couple from where you'd normally stand.
+          Only enroll someone who has agreed to it. Look at the camera and press Capture. Aim for about 10:
+          straight on, turned a little left and right, chin up and down, and a couple from where you'd
+          normally stand. Only a number fingerprint of the face is kept, not the photo.
         </div>
       </div>
     </div>
@@ -620,6 +639,10 @@ function deviceCard(d) {
   const badge = d.transport === "simulated"
     ? '<span class="badge sim">simulated</span>'
     : `<span class="badge">${d.online ? "real · online" : "real · offline"}</span>`;
+  const face = !CONTROLLABLE.includes(d.kind) ? ""
+    : d.needs_face
+      ? '<span class="badge face" title="Only works when the camera recognises someone allowed to use it (or the admin is logged in)">🔒 face check</span>'
+      : '<span class="badge" title="Anyone in the house can use this from the dashboard">open</span>';
   let state = "", controls = "";
 
   switch (d.kind) {
@@ -670,7 +693,7 @@ function deviceCard(d) {
       state = esc(JSON.stringify(s));
   }
   return `<div class="dev">
-    <div class="top"><span class="name">${esc(d.name)}</span>${badge}</div>
+    <div class="top"><span class="name">${esc(d.name)}</span><span class="badges">${face}${badge}</span></div>
     <div class="state">${state}</div>
     ${controls ? `<div class="controls">${controls}</div>` : ""}
   </div>`;
@@ -1027,6 +1050,9 @@ async function refreshAdmin() {
   $("admin-tab").style.display = adminOk ? "" : "none";
   if (!adminOk && view === "admin") showView("dash");
   $("setup").style.display = status.setup_required ? "" : "none";
+  $("privacy-snap").textContent = status.alert_snapshots === false
+    ? "Alerts about an unknown person are text only: snapshots are turned off."
+    : "Alerts about an unknown person include one camera snapshot, sent to the owner's phone through ntfy.";
   // Setup mode can enroll faces (the admin's own) before the admin exists.
   $("admin-tools").style.display = status.admin || status.setup_required ? "" : "none";
   if (status.admin || status.setup_required) await loadAdminData();
@@ -1089,15 +1115,25 @@ function renderAdmin() {
 
   renderPrefs();
 
-  $("dev-table").innerHTML = `<tr><th>Device</th><th>Kind</th><th>Room</th><th>Connection</th><th></th></tr>` +
+  $("dev-table").innerHTML = `<tr><th>Device</th><th>Kind</th><th>Room</th><th>Face check</th><th>Connection</th><th></th></tr>` +
     devices.map((d) => `<tr>
       <td>${esc(d.name)}<div class="hint" style="margin:0">${esc(d.id)}</div></td>
       <td>${esc((kinds[d.kind] || {}).label || d.kind)}</td>
       <td><input value="${esc(d.room)}" style="width:120px" onchange="patchDevice('${esc(d.id)}', {room: this.value})" /></td>
+      <td>${CONTROLLABLE.includes(d.kind) ? faceSelect(d) : '<span class="hint" style="margin:0">—</span>'}</td>
       <td>${d.transport === "simulated"
         ? `<span class="badge sim" style="margin:0">simulated</span> <button onclick="patchDevice('${esc(d.id)}', {transport: 'mqtt'})">Switch to real</button>`
         : `<span class="badge" style="margin:0">real (MQTT)</span> <button onclick="patchDevice('${esc(d.id)}', {transport: 'simulated'})">Simulate</button>`}</td>
       <td><button class="danger" onclick="removeDevice('${esc(d.id)}', '${esc(d.name)}')">Remove</button></td></tr>`).join("");
+}
+
+function faceSelect(d) {
+  const cur = d.face_check == null ? "default" : d.face_check ? "on" : "off";
+  const dflt = ["thermostat", "lock", "garage"].includes(d.kind) ? "on" : "off";
+  const opt = (v, label) => `<option value="${v}" ${v === cur ? "selected" : ""}>${label}</option>`;
+  return `<select onchange="patchDevice('${esc(d.id)}', {face_check: this.value})"
+      title="Must the camera recognise someone allowed before the dashboard button works?">
+    ${opt("default", `Default (${dflt})`)}${opt("on", "Always check")}${opt("off", "Open to anyone")}</select>`;
 }
 
 function renderPrefs() {

@@ -2,8 +2,12 @@
 
 Who is allowed to press a button is decided by a camera, not a login. A command
 from the dashboard is checked against whoever the camera in that device's room
-can see right now: a child standing at the camera can switch the lights, but the
+can see right now: a child standing at the camera can switch the TV, but the
 garage stays shut. A logged-in admin skips the camera check.
+
+Not every device needs that. Lights and the TV are open to anyone by default;
+the AC, lock and garage are checked. The admin can change it per device
+(Device.face_check).
 """
 
 from __future__ import annotations
@@ -100,6 +104,8 @@ async def update_device(
         device.name = body.name
     if body.room is not None:
         device.room = body.room
+    if body.face_check is not None:
+        device.face_check = {"default": None, "on": True, "off": False}[body.face_check]
     if body.transport is not None and body.transport != device.transport:
         # Swap simulation for the real device (or back) -- state carries over.
         device.transport = body.transport
@@ -153,6 +159,8 @@ async def send_command(
         actor, via = admin.name, "admin"
     elif not auth.admin_exists(db):
         actor, via = None, "setup mode"
+    elif not device.needs_face:
+        actor, via = None, "open"           # anyone in the house may use it
     else:
         actor, via = await _camera_check(db, device), "camera"
 

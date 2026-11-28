@@ -134,6 +134,8 @@ def test_child_can_use_lights_but_not_garage(client):
     _see((ids["kid"], "Kid"), room="Garage", name="garage_cam")
     _see((ids["kid"], "Kid"), room="Entry", name="front_door")
 
+    # Lights are open to anyone by default; checked once the admin turns that on.
+    client.patch("/api/devices/light.entry", json={"face_check": "on"}, headers=ids["admin"])
     r = client.post("/api/devices/light.entry/command", json={"payload": {"state": "ON"}})
     assert r.status_code == 200 and r.json()["by"] == "Kid"
 
@@ -147,7 +149,7 @@ def test_child_can_use_lights_but_not_garage(client):
 def test_nobody_at_camera_is_refused(client):
     _setup_house(client)
     _see(room="Entry")
-    r = client.post("/api/devices/light.entry/command", json={"payload": {"state": "ON"}})
+    r = client.post("/api/devices/lock.front_door/command", json={"payload": {"state": "UNLOCKED"}})
     assert r.status_code == 403
 
 
@@ -178,6 +180,33 @@ def test_admin_override_beats_role_default(client):
     # Reset the TV rule: back to the child default (switches allowed).
     client.put(url, json={"target": "device:switch.tv", "allowed": None}, headers=h)
     assert cmd("switch.tv", {"state": "ON"}) == 200
+
+
+def test_lights_and_tv_are_open_to_anyone_by_default(client):
+    ids = _setup_house(client)
+    _see(room="Living Room", name="living_cam")             # nobody recognised
+    r = client.post("/api/devices/switch.tv/command", json={"payload": {"state": "ON"}})
+    assert r.status_code == 200 and r.json()["via"] == "open"
+    devs = {d["id"]: d for d in client.get("/api/devices").json()}
+    assert devs["switch.tv"]["needs_face"] is False and devs["switch.tv"]["face_check"] is None
+    assert devs["garage.main"]["needs_face"] is True
+
+    # The admin can lock it down per device, and back to the default.
+    h = ids["admin"]
+    assert client.patch("/api/devices/switch.tv", json={"face_check": "on"}, headers=h).json()["needs_face"]
+    assert client.post("/api/devices/switch.tv/command", json={"payload": {"state": "OFF"}}).status_code == 403
+    client.patch("/api/devices/switch.tv", json={"face_check": "default"}, headers=h)
+    assert client.post("/api/devices/switch.tv/command", json={"payload": {"state": "OFF"}}).status_code == 200
+    assert client.patch("/api/devices/switch.tv", json={"face_check": "on"}).status_code == 401
+
+
+def test_blocking_someone_from_an_open_device_turns_its_check_on(client):
+    ids = _setup_house(client)
+    client.put(f"/api/admin/people/{ids['kid']}/access",
+               json={"target": "device:switch.tv", "allowed": False}, headers=ids["admin"])
+    devs = {d["id"]: d for d in client.get("/api/devices").json()}
+    assert devs["switch.tv"]["needs_face"] is True
+    assert devs["light.living_room"]["needs_face"] is False
 
 
 def test_admin_bypasses_camera(client):

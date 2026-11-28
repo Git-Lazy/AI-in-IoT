@@ -30,6 +30,7 @@ def status(request: Request, db: Session = Depends(get_db)):
         "setup_required": not auth.admin_exists(db),
         "admin": {"id": admin.id, "name": admin.name} if admin else None,
         "face_verify": settings.admin_face_verify,
+        "alert_snapshots": settings.alert_snapshots,
     }
 
 
