@@ -91,7 +91,7 @@ class Settings(BaseSettings):
     face_match_threshold: float = 0.45    # max cosine distance to accept a match
     face_match_margin: float = 0.08       # best person must beat runner-up by this
     face_min_confidence: float = 0.95     # MTCNN face probability
-    face_min_size: int = 60               # px; smaller faces are too low-detail to trust
+    face_min_size: int = 40               # px; 60 rejected most frames at 640x480 (results/faces_min40)
     face_min_sharpness: float = 25.0      # Laplacian variance; rejects motion blur
     face_votes_required: int = 3          # agreeing frames before an identity is trusted
     face_vote_window: int = 5             # ...out of this many recent frames

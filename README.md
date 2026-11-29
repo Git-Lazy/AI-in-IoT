@@ -286,6 +286,35 @@ cosine distance from 0.311 (Haar) to 0.173, and the worst pair from 0.540 to
 cropper they were made with (`facenet-vggface2/mtcnn`); changing the cropper
 means re-enrolling.
 
+### How accurate it is
+
+```
+python scripts/record_eval_clip.py --name Samuel --condition near   # clips of consenting people only
+python scripts/evaluate_faces.py                                    # ~1 min once embeddings are cached
+```
+
+The evaluation runs the backend's own detector, quality gates, matcher and
+voting over recorded clips of the enrolled person (near, far, dim, side-on,
+walking in), empty-room clips, and LFW photos standing in for 1,480 strangers
+and 5 household members. Results go to `results/faces/`.
+
+| | |
+|---|---|
+| Usable frames recognised as the right person | 96%, **never** named as someone else |
+| Median time to identify on arrival | 1.2 s |
+| Strangers trusted after voting (10-photo visits) | 2.7% (6.7% without voting) |
+| Household members recognised / confused | 91% / 0 |
+| Empty room: faces "seen" | 0 of 301 frames |
+
+**Detection, not recognition, is the bottleneck.** At 640×480 a face 2–3 m
+away is about 28 px, too small to find at all, and a person walking in mostly
+shows no detectable face. Lowering `FACE_MIN_SIZE` from 60 to 40 doubled the
+usable frames (19% → 43%) and cut time-to-identify from 4.5 s to 1.2 s
+(`results/faces_min60/` has the old numbers). Small faces didn't make strangers
+easier to accept either: LFW strangers shrunk to ~48 px faces were trusted
+after voting 2.7% of the time, the same as full size, and never as Samuel.
+A 720p camera is the fix for distance.
+
 ## Learned preferences
 
 Every arrival is saved as a training example: the situation (time, weekday or

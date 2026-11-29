@@ -70,7 +70,9 @@ class Embedder:
 
     def __init__(self, recognizer: FaceRecognizer, name: str):
         self.rec = recognizer
-        self.path = CACHE / f"{name}-{recognizer.model_name.replace('/', '_')}.npz"
+        # The quality gates decide which frames get an embedding at all, so they're part of the key.
+        gates = f"min{settings.face_min_size}-p{settings.face_min_confidence}-s{settings.face_min_sharpness:g}"
+        self.path = CACHE / f"{name}-{recognizer.model_name.replace('/', '_')}-{gates}.npz"
         self.store: dict[str, np.ndarray | None] = {}
         if self.path.exists():
             data = np.load(self.path, allow_pickle=True)
@@ -519,8 +521,15 @@ def charts(r: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", default="Samuel", help="the enrolled person to test (default Samuel)")
+    parser.add_argument("--min-face", type=int, help="override FACE_MIN_SIZE (px) to test a looser size gate")
+    parser.add_argument("--out", help="write results here instead of results/faces/")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    global OUT
+    if args.min_face is not None:
+        settings.face_min_size = args.min_face
+    if args.out:
+        OUT = ROOT / args.out
     OUT.mkdir(parents=True, exist_ok=True)
     print("Evaluating face recognition...")
     r = run(args.name)

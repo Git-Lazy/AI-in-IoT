@@ -4,15 +4,16 @@ Pipeline: `facenet-vggface2/mtcnn`, threshold 0.45, margin 0.08, voting 3 of 5 f
 
 **Gallery:** Samuel's enrollment photos plus 5 stand-in household members from LFW (5 photos each), 35 faces in all.
 
-> **Preliminary:** no test clips recorded yet, so *you* is measured leave-one-out on the enrollment photos (each photo matched against the other nine). Record clips with `scripts/record_eval_clip.py` and re-run for real numbers.
-
 ## At the current settings
 
 | Test | Result |
 |---|---|
-| **Samuel**: frames with a usable face | 100% (10 of 10) |
-| **Samuel**: usable frames recognised | 100% |
+| **Samuel**: frames with a usable face | 43% (302 of 702) |
+| **Samuel**: usable frames recognised | 96% |
 | **Samuel**: frames named as someone else | 0 |
+| **Samuel**: clips identified after voting | 60% (3 of 5) |
+| **Samuel**: median time to identify | 1.2 s |
+| **Samuel**: clips trusted as someone else | 0 |
 | **Strangers**, single photo: accepted as anyone enrolled | 1.6% (23 of 1480) |
 | **Strangers**, single photo: accepted as Samuel | 2 of 1480 |
 | **Strangers**, 10-photo visit, no voting (one match is enough): accepted | 6.7% (20 of 300) |
@@ -20,6 +21,17 @@ Pipeline: `facenet-vggface2/mtcnn`, threshold 0.45, margin 0.08, voting 3 of 5 f
 | **Household members**: recognised correctly | 91% |
 | **Household members**: confused with another member | 0 of 56 |
 | **Household members**: left as unknown | 8.9% |
+| **Empty room**: frames where a face was found | 0 of 301 (0 accepted as someone) |
+
+## Samuel, by condition
+
+| Condition | Clips | Usable face | Recognised (of usable) | Identified after voting | Named as someone else |
+|---|---|---|---|---|---|
+| dim | 1 | 66% | 96% | 100% | 0 |
+| far | 1 | 0% | – | 0% | 0 |
+| near | 1 | 93% | 100% | 100% | 0 |
+| side | 1 | 40% | 89% | 100% | 0 |
+| walk-in | 1 | 2.0% | 0% | 0% | 0 |
 
 ## Choosing the threshold
 
@@ -27,21 +39,21 @@ Lower threshold = stricter. The goal is the loosest setting that still keeps str
 
 | Threshold | Samuel recognised (frames) | Strangers accepted (single photo) | Stranger visits accepted, no voting | Stranger visits trusted, with voting | Household members right | Household members confused |
 |---|---|---|---|---|---|---|
-| 0.25 | 100% | 0% | 0% | 0% | 86% | 0 |
-| 0.30 | 100% | 0.1% | 0.3% | 0% | 88% | 0 |
-| 0.35 | 100% | 0.3% | 1.0% | 0.3% | 89% | 0 |
-| 0.40 | 100% | 0.5% | 3.7% | 1.0% | 89% | 0 |
-| 0.45 (current) | 100% | 1.6% | 6.7% | 2.7% | 91% | 0 |
-| 0.50 | 100% | 3.8% | 14% | 4.7% | 91% | 0 |
-| 0.55 | 100% | 8.6% | 29% | 8.3% | 93% | 1 |
-| 0.60 | 100% | 15% | 45% | 13% | 95% | 1 |
-| 0.65 | 100% | 23% | 62% | 23% | 95% | 1 |
-| 0.70 | 100% | 31% | 78% | 31% | 95% | 1 |
-| 0.75 | 100% | 40% | 88% | 39% | 95% | 2 |
+| 0.25 | 75% | 0% | 0% | 0% | 86% | 0 |
+| 0.30 | 85% | 0.1% | 0.3% | 0% | 88% | 0 |
+| 0.35 | 91% | 0.3% | 1.0% | 0.3% | 89% | 0 |
+| 0.40 | 93% | 0.5% | 3.7% | 1.0% | 89% | 0 |
+| 0.45 (current) | 96% | 1.6% | 6.7% | 2.7% | 91% | 0 |
+| 0.50 | 97% | 3.8% | 14% | 4.7% | 91% | 0 |
+| 0.55 | 99% | 8.6% | 29% | 8.3% | 93% | 1 |
+| 0.60 | 99% | 15% | 45% | 13% | 95% | 1 |
+| 0.65 | 99% | 23% | 62% | 23% | 95% | 1 |
+| 0.70 | 99% | 31% | 78% | 31% | 95% | 1 |
+| 0.75 | 99% | 40% | 88% | 39% | 95% | 2 |
 
 ## Distances
 
-Cosine distance to Samuel's nearest enrollment photo: Samuel median 0.089 (worst 0.151); strangers median 0.907 (closest 0.409). Accepted if under 0.45.
+Cosine distance to Samuel's nearest enrollment photo: Samuel median 0.186 (worst 0.738); strangers median 0.907 (closest 0.409). Accepted if under 0.45.
 
 ## Caveats
 
