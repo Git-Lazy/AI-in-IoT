@@ -48,8 +48,34 @@ implementations each, selected by environment variable:
 | `facenet` | FaceNet / InceptionResnetV1, 512-d embeddings (Week 3) |
 
 The `motion` and `stub` backends are not throwaway code — they are the control
-condition for the Week-10 evaluation. "YOLO vs. motion baseline, measured on the
+condition for the evaluation. "YOLO vs. motion baseline, measured on the
 same footage" is a real result; "YOLO works" is not.
+
+### YOLO vs. the motion baseline
+
+```
+python scripts/evaluate_detectors.py      # same clips as the face evaluation; ~1 min
+```
+
+Both detectors replay the same clips at the pipeline's 10 frames/s. Results go
+to `results/detectors/`.
+
+| | YOLO11 | Motion baseline |
+|---|---|---|
+| Person in view: frames detected | 99% | 99% |
+| Empty room: false detections | 0 | 0 |
+| "Person detected" events, one person standing in view (4 clips; ideally 4) | 7 | 83 |
+| Walk-out-and-back clip: frames flagged (person in view ≈ 45 of 150) | 43 | 99 |
+| Time per frame (CPU) | 60 ms | 7 ms |
+
+Both see a person who is there. The difference is what else they see.
+Motion can't tell a person from a monitor whose picture changes or a chair
+that has moved: in the walk-out-and-back clip it kept firing on both for
+about 3 seconds after the room was empty, then on and off until the person
+came back. It also has no notion of *who* is
+moving, so it publishes an event every second instead of one per person, about
+12 times as many log entries. YOLO costs 8 times more CPU per frame, but its
+track IDs are what face voting and door lines are built on.
 
 ## Setup
 
@@ -304,7 +330,7 @@ and 5 household members. Results go to `results/faces/`.
 | Median time to identify on arrival | 1.2 s |
 | Strangers trusted after voting (10-photo visits) | 2.7% (6.7% without voting) |
 | Household members recognised / confused | 91% / 0 |
-| Empty room: faces "seen" | 0 of 301 frames |
+| Empty room: faces "seen" | 0 of 150 frames |
 
 **Detection, not recognition, is the bottleneck.** At 640×480 a face 2–3 m
 away is about 28 px, too small to find at all, and a person walking in mostly
@@ -378,11 +404,11 @@ Assistant, and mirrors how Frigate exposes its detections.
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | Camera + multiple IoT devices connected | Simulated devices in-backend; real hardware pending |
+| 1 | Camera + multiple IoT devices connected | Two cameras; lights, AC, TV, lock and garage simulated in the backend and emulated over MQTT (`fake_device.py`) |
 | 2 | Capture and process live feeds | Done (`vision/camera.py`) |
-| 3 | Detect people and basic events | Done (YOLO11 + tracking) |
+| 3 | Detect people and basic events | Done (YOLO11 + tracking); measured against a motion baseline |
 | 4 | Facial recognition for registered members | Done (MTCNN + FaceNet, voting) |
-| 5 | Identify entering/leaving | Door-line crossing both ways (`app/vision/doorway.py`), timeout as backup |
+| 5 | Identify entering/leaving | Door-line crossing both ways (`app/vision/doorway.py`), timeout as backup; unit-tested, not measured on footage (no private doorway to film) |
 | 6 | Store event logs | Done (`EventLog`) |
 | 7 | Notifications | Dashboard + phone push (ntfy), with camera snapshot on unknown faces |
 | 8 | Dashboard | Done |

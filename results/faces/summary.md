@@ -21,7 +21,7 @@ Pipeline: `facenet-vggface2/mtcnn`, threshold 0.45, margin 0.08, voting 3 of 5 f
 | **Household members**: recognised correctly | 91% |
 | **Household members**: confused with another member | 0 of 56 |
 | **Household members**: left as unknown | 8.9% |
-| **Empty room**: frames where a face was found | 0 of 301 (0 accepted as someone) |
+| **Empty room**: frames where a face was found | 0 of 150 (0 accepted as someone) |
 
 ## Samuel, by condition
 
